@@ -10,6 +10,10 @@ concurrency:
   group: ci-cd-${{ github.ref }}
   cancel-in-progress: false
 
+# Least privilege by default; publish and deploy add id-token for AWS OIDC.
+permissions:
+  contents: read
+
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
@@ -143,7 +147,103 @@ jobs:
           dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 
   # ---------- Stage 3: publish (ECR) ----------
-  # TODO: next step.
+  # Only runs once tests and the quality gate have passed, so ECR never holds an unverified image.
+  publish:
+    name: publish
+    needs: sonar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # Assumes the IAM role through GitHub OIDC; no AWS access keys are stored in GitHub.
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # Tagged with the commit SHA, so a rollback is just redeploying an older tag.
+      - name: Build and push image
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
+        run: |
+          # Re-running the workflow must not fail on the immutable tag that was already pushed.
+          if aws ecr describe-images --repository-name "${{ vars.ECR_REPOSITORY }}" \
+               --image-ids imageTag="${{ github.sha }}" > /dev/null 2>&1; then
+            echo "Image $IMAGE already exists, skipping push."
+            exit 0
+          fi
+
+          docker build -f src/ECommerce.WebApi/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
 
   # ---------- Stage 4: deploy (Elastic Beanstalk) ----------
-  # TODO: next step.
+  deploy:
+    name: deploy
+    needs: publish
+    runs-on: ubuntu-latest
+    # Shows the deployment on GitHub; add required reviewers to this environment to gate deploys.
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      EB_APPLICATION: ${{ vars.EB_APPLICATION }}
+      EB_ENVIRONMENT: ${{ vars.EB_ENVIRONMENT }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # Dockerrun v1 = one container from a prebuilt image; nginx on the instance proxies port 80 to 8080.
+      - name: Create source bundle
+        run: |
+          repo_uri=$(aws ecr describe-repositories --repository-names "${{ vars.ECR_REPOSITORY }}" \
+            --query 'repositories[0].repositoryUri' --output text)
+
+          cat > Dockerrun.aws.json <<EOF
+          {
+            "AWSEBDockerrunVersion": "1",
+            "Image": { "Name": "${repo_uri}:${{ github.sha }}", "Update": "true" },
+            "Ports": [ { "ContainerPort": 8080 } ]
+          }
+          EOF
+
+          zip bundle.zip Dockerrun.aws.json
+
+      - name: Deploy to Elastic Beanstalk
+        run: |
+          # Run id + attempt keeps the label unique when the same commit is redeployed.
+          label="${GITHUB_SHA::7}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          # Returns the bucket Elastic Beanstalk already uses for this region (creates it the first time).
+          bucket=$(aws elasticbeanstalk create-storage-location --query S3Bucket --output text)
+          key="$EB_APPLICATION/$label.zip"
+          aws s3 cp bundle.zip "s3://$bucket/$key"
+
+          aws elasticbeanstalk create-application-version \
+            --application-name "$EB_APPLICATION" \
+            --version-label "$label" \
+            --source-bundle S3Bucket="$bucket",S3Key="$key"
+
+          aws elasticbeanstalk update-environment \
+            --environment-name "$EB_ENVIRONMENT" \
+            --version-label "$label"
+
+          aws elasticbeanstalk wait environment-updated --environment-names "$EB_ENVIRONMENT"
+
+          # "Ready" only means the deployment finished; fail the job if the app itself came up unhealthy.
+          read -r health deployed <<< "$(aws elasticbeanstalk describe-environments \
+            --environment-names "$EB_ENVIRONMENT" \
+            --query 'Environments[0].[Health,VersionLabel]' --output text)"
+          echo "Health: $health, version: $deployed"
+          if [ "$deployed" != "$label" ] || [ "$health" = "Red" ]; then
+            echo "::error::Deployment of $label failed (health $health, running $deployed)."
+            exit 1
+          fi
