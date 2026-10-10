@@ -109,6 +109,65 @@ namespace ECommerce.Infrastructure.Persistence.Migrations
                             Price = 25.00m
                         });
                 });
+
+            modelBuilder.Entity("ECommerce.Domain.Entities.User", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Users_Email");
+
+                    b.ToTable("Users", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Users_Email_Format", "[Email] LIKE '%_@_%'");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("3c1d7a52-6f0e-4b8a-9d21-000000000001"),
+                            CreatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Email = "dev01@demo.com",
+                            PasswordHash = "AQAAAAIAAYagAAAAEJrznsr4GIGHNoy2eG77Sp4OmBF7QtPKLhiBpagnA0EmoPnWOsfnvWkcDo53Z/gL5A=="
+                        });
+                });
+
+            modelBuilder.Entity("ECommerce.Infrastructure.Authentication.RevokedToken", b =>
+                {
+                    b.Property<string>("TokenId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("RevokedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("TokenId");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("IX_RevokedTokens_ExpiresAtUtc");
+
+                    b.ToTable("RevokedTokens", (string)null);
+                });
 #pragma warning restore 612, 618
         }
     }

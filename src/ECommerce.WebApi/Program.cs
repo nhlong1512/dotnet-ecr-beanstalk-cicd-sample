@@ -1,6 +1,7 @@
 using ECommerce.Application;
 using ECommerce.Infrastructure;
-using Microsoft.OpenApi;
+using ECommerce.WebApi.Authentication;
+using ECommerce.WebApi.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -8,23 +9,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddJwtAuthentication();
 
 builder.Services.AddControllers();
 
-// Built-in OpenAPI document generator, served at /openapi/v1.json.
-builder.Services.AddOpenApi(options =>
-{
-    options.AddDocumentTransformer((document, _, _) =>
-    {
-        document.Info = new OpenApiInfo
-        {
-            Title = "ECommerce API",
-            Version = "v1",
-            Description = "Product catalogue and authentication API."
-        };
-        return Task.CompletedTask;
-    });
-});
+builder.Services.AddOpenApiDocumentation();
 
 var app = builder.Build();
 
@@ -37,11 +26,15 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(options =>
     {
         options.SwaggerEndpoint("/openapi/v1.json", "ECommerce API v1");
+        // Keeps the token entered in "Authorize" across page reloads.
+        options.EnablePersistAuthorization();
     });
 }
 
 app.UseHttpsRedirection();
 
+// Authentication reads the bearer token into HttpContext.User; authorization then checks [Authorize].
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

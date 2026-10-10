@@ -1,6 +1,7 @@
 using ECommerce.Application.Common;
 using ECommerce.Application.Products;
 using ECommerce.Application.Products.Dtos;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ECommerce.WebApi.Controllers;
@@ -36,7 +37,9 @@ public sealed class ProductsController(IProductService productService) : Control
     }
 
     /// <summary>Creates a product and returns it with a Location header.</summary>
+    [Authorize]
     [HttpPost]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProductResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<ProductResponse>> Create(
@@ -49,7 +52,9 @@ public sealed class ProductsController(IProductService productService) : Control
     }
 
     /// <summary>Replaces the editable fields of an existing product.</summary>
+    [Authorize]
     [HttpPut("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProductResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -60,7 +65,9 @@ public sealed class ProductsController(IProductService productService) : Control
     }
 
     /// <summary>Deletes a product.</summary>
+    [Authorize]
     [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)

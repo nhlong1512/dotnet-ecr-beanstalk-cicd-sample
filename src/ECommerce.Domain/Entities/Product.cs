@@ -45,21 +45,32 @@ public sealed class Product
     private void SetDetails(string name, string? description, string imageUrl, decimal price)
     {
         if (string.IsNullOrWhiteSpace(name))
+        {
             throw new DomainException("Product name is required.");
+        }
+
         if (name.Trim().Length > NameMaxLength)
+        {
             throw new DomainException($"Product name must not exceed {NameMaxLength} characters.");
+        }
 
         if (description is not null && description.Length > DescriptionMaxLength)
+        {
             throw new DomainException($"Product description must not exceed {DescriptionMaxLength} characters.");
+        }
 
         if (string.IsNullOrWhiteSpace(imageUrl)
             || imageUrl.Length > ImageUrlMaxLength
             || !Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
             throw new DomainException("Product image URL must be a valid http(s) URL.");
+        }
 
         if (price < 0)
+        {
             throw new DomainException("Product price must not be negative.");
+        }
 
         Name = name.Trim();
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
