@@ -106,3 +106,7 @@ bld/
 
 # Serilog file sink output
 logs/
+
+# Test and Sonar scanner output
+TestResults/
+.sonarqube/

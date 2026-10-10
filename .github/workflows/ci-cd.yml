@@ -1,0 +1,149 @@
+name: CI/CD
+
+# A merged PR is also a push, so this covers both.
+on:
+  push:
+    branches: [main]
+
+# Two quick pushes queue up instead of deploying over each other.
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SOLUTION: ECommerce.slnx
+  CONFIGURATION: Release
+
+jobs:
+  # ---------- Stage 1: build ----------
+  # Fails fast on compile errors before the slower test jobs start.
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - run: dotnet restore ${{ env.SOLUTION }}
+      - run: dotnet build ${{ env.SOLUTION }} -c ${{ env.CONFIGURATION }} --no-restore
+
+  # ---------- Stage 2: verify ----------
+  unit-tests:
+    name: unit tests
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Test with coverage
+        run: >
+          dotnet test tests/ECommerce.UnitTests
+          -c ${{ env.CONFIGURATION }}
+          --results-directory TestResults
+          --logger trx
+          --collect "XPlat Code Coverage"
+          -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+
+      # Sonar reads these in the sonar job.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-unit
+          path: TestResults
+
+  integration-tests:
+    name: integration tests
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Testcontainers starts SQL Server through the Docker daemon the runner already has.
+      - name: Test with coverage
+        run: >
+          dotnet test tests/ECommerce.IntegrationTests
+          -c ${{ env.CONFIGURATION }}
+          --results-directory TestResults
+          --logger trx
+          --collect "XPlat Code Coverage"
+          -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-integration
+          path: TestResults
+
+  sonar:
+    name: sonar analysis
+    needs: [unit-tests, integration-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history so Sonar can attribute new code and blame.
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # The scanner runs on Java.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-results-*
+          path: TestResults
+
+      - run: dotnet tool install --global dotnet-sonarscanner
+
+      # The .NET scanner must wrap the build: begin -> build -> end.
+      # sonar.exclusions: not analysed at all (EF migrations are generated code).
+      # sonar.coverage.exclusions: still analysed for issues, just not counted in coverage.
+      # sonar.qualitygate.wait fails this job (and so blocks publish/deploy) when the quality gate fails.
+      - name: Analyze
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+        run: |
+          org_arg=()
+          if [ -n "$SONAR_ORGANIZATION" ]; then org_arg=(/o:"$SONAR_ORGANIZATION"); fi
+
+          dotnet sonarscanner begin \
+            /k:"${{ vars.SONAR_PROJECT_KEY }}" \
+            "${org_arg[@]}" \
+            /d:sonar.host.url="$SONAR_HOST_URL" \
+            /d:sonar.token="$SONAR_TOKEN" \
+            /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" \
+            /d:sonar.cs.vstest.reportsPaths="TestResults/**/*.trx" \
+            /d:sonar.exclusions="**/Migrations/**,**/bin/**,**/obj/**,TestResults/**" \
+            /d:sonar.coverage.exclusions="tests/**,**/Program.cs" \
+            /d:sonar.qualitygate.wait=true
+
+          dotnet build ${{ env.SOLUTION }} -c ${{ env.CONFIGURATION }}
+
+          dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
+
+  # ---------- Stage 3: publish (ECR) ----------
+  # TODO: next step.
+
+  # ---------- Stage 4: deploy (Elastic Beanstalk) ----------
+  # TODO: next step.
