@@ -1,0 +1,13 @@
+name: ecommerce
+
+services:
+  #database section
+
+  #ecommercedb: sql server
+  ecommercedb:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+
+#volumes section
+volumes:
+  ecommerce_sqlserver_data:
+    name: ecommerce_sqlserver_data
