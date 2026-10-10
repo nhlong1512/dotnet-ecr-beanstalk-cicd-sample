@@ -8,7 +8,6 @@ namespace ECommerce.WebApi.Controllers;
 
 [ApiController]
 [Route("api/products")]
-[Produces("application/json")]
 public sealed class ProductsController(IProductService productService) : ControllerBase
 {
     /// <summary>Lists products, optionally filtered by name, one page at a time.</summary>

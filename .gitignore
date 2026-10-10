@@ -103,3 +103,6 @@ bld/
 **/~$*.xlsx
 # Local docs
 /docs/
+
+# Serilog file sink output
+logs/

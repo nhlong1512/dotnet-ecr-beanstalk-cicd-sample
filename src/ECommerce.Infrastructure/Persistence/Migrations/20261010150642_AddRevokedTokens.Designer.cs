@@ -147,7 +147,7 @@ namespace ECommerce.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("3c1d7a52-6f0e-4b8a-9d21-000000000001"),
                             CreatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Email = "dev01@demo.com",
+                            Email = "demo@ecommerce.local",
                             PasswordHash = "AQAAAAIAAYagAAAAEJrznsr4GIGHNoy2eG77Sp4OmBF7QtPKLhiBpagnA0EmoPnWOsfnvWkcDo53Z/gL5A=="
                         });
                 });

@@ -43,4 +43,22 @@ public static class DependencyInjection
 
         return services;
     }
+
+    /// <summary>
+    /// Applies pending EF Core migrations (schema and seed data) when "Database:MigrateOnStartup" is true.
+    /// Off by default; Docker Compose turns it on so a fresh container starts with a ready database.
+    /// </summary>
+    public static async Task MigrateDatabaseIfEnabledAsync(this IServiceProvider services, IConfiguration configuration)
+    {
+        if (!configuration.GetValue<bool>("Database:MigrateOnStartup"))
+        {
+            return;
+        }
+
+        using var scope = services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        // EF Core takes a database lock (__EFMigrationsLock), so several instances starting together are safe.
+        await dbContext.Database.MigrateAsync();
+    }
 }
