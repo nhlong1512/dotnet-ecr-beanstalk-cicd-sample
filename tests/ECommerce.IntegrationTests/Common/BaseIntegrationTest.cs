@@ -16,10 +16,14 @@ public abstract class BaseIntegrationTest : IClassFixture<IntegrationTestWebFact
 
     protected BaseIntegrationTest(IntegrationTestWebFactory factory)
     {
+        Factory = factory;
         Client = factory.CreateClient();
         _scope = factory.Services.CreateScope();
         DbContext = _scope.ServiceProvider.GetRequiredService<AppDbContext>();
     }
+
+    /// <summary>The shared host; use WithWebHostBuilder on it to swap services for a single test.</summary>
+    protected IntegrationTestWebFactory Factory { get; }
 
     /// <summary>Calls the API in memory, through the full ASP.NET Core pipeline.</summary>
     protected HttpClient Client { get; }

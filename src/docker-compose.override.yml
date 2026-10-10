@@ -1,3 +1,4 @@
+# Local development settings. Every password and key here is for local use only.
 services:
   #database section
 
@@ -11,10 +12,31 @@ services:
       - ecommerce_sqlserver_data:/var/opt/mssql
     restart: always
     ports:
-      - "1433:1433"
+      # 1434 on the host avoids clashing with a locally installed SQL Server (SSMS: localhost,1434).
+      - "1434:1433"
     healthcheck:
       test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 20s
+
+  #api section
+
+  #ecommerce.api: ASP.NET Core Web API
+  ecommerce.api:
+    container_name: ecommerce_api
+    environment:
+      # Development enables Swagger UI for this local demo.
+      - ASPNETCORE_ENVIRONMENT=Development
+      # Containers talk over the compose network, so the database is "ecommercedb" on its internal port 1433.
+      - "ConnectionStrings__DefaultConnection=Server=ecommercedb,1433;Database=ECommerceDb;User Id=sa;Password=ECommerce@Dev123;TrustServerCertificate=True"
+      - "Jwt__SigningKey=local-docker-signing-key-change-me-0123456789"
+      # Creates the schema and seed data on the first start.
+      - Database__MigrateOnStartup=true
+    depends_on:
+      ecommercedb:
+        condition: service_healthy
+    ports:
+      - "5080:8080"
+    restart: on-failure

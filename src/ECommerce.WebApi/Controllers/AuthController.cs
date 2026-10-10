@@ -8,7 +8,6 @@ namespace ECommerce.WebApi.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-[Produces("application/json")]
 public sealed class AuthController(IAuthService authService) : ControllerBase
 {
     /// <summary>Creates an account with an email and a password (8-128 characters).</summary>
