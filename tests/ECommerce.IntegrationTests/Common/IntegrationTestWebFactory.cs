@@ -29,6 +29,9 @@ public sealed class IntegrationTestWebFactory : WebApplicationFactory<Program>, 
     {
         // Overrides appsettings so the API talks to the container instead of the developer's database.
         builder.UseSetting("ConnectionStrings:DefaultConnection", _dbContainer.GetConnectionString());
+
+        // appsettings.Development.json is not in source control, so tests bring their own signing key.
+        builder.UseSetting("Jwt:SigningKey", "integration-tests-signing-key-at-least-32-chars");
     }
 
     async Task IAsyncLifetime.DisposeAsync()

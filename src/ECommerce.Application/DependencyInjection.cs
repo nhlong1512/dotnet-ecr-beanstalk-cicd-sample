@@ -1,3 +1,4 @@
+using ECommerce.Application.Auth;
 using ECommerce.Application.Products;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,6 +13,7 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddScoped<IProductService, ProductService>();
+        services.AddScoped<IAuthService, AuthService>();
 
         // Finds every AbstractValidator<T> in this assembly and registers it as IValidator<T>.
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
