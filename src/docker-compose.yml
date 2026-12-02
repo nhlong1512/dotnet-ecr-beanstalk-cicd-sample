@@ -1,0 +1,23 @@
+name: ecommerce
+
+services:
+  #database section
+
+  #ecommercedb: sql server
+  ecommercedb:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+
+  #api section
+
+  #ecommerce.api: ASP.NET Core Web API
+  ecommerce.api:
+    image: ${DOCKER_REGISTRY-}ecommerce-api:${TAG:-latest}
+    build:
+      # Repository root, so global.json and every project are in the build context.
+      context: ..
+      dockerfile: src/ECommerce.WebApi/Dockerfile
+
+#volumes section
+volumes:
+  ecommerce_sqlserver_data:
+    name: ecommerce_sqlserver_data

@@ -1,0 +1,462 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "AWS Deployment (single instance)",
+    "output": ".archify/architecture-aws-deployment-20261011-051559/aws-deployment.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/nhlong1512/dotnet-ecr-beanstalk-cicd-sample.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "main"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "GitHub Actions job"
+        },
+        "backend": {
+          "label": "API container"
+        },
+        "database": {
+          "label": "Data store"
+        },
+        "cloud": {
+          "label": "AWS managed service"
+        },
+        "security": {
+          "label": "Identity / ingress"
+        },
+        "external": {
+          "label": "External"
+        }
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "sonar",
+      "type": "external",
+      "label": "SonarCloud",
+      "sublabel": "quality gate",
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        180,
+        62
+      ],
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 94,
+          "end_line": 147,
+          "label": "sonar job"
+        }
+      ]
+    },
+    {
+      "id": "gh_ci",
+      "type": "frontend",
+      "icon": "start",
+      "label": "CI: build + tests",
+      "sublabel": "build · tests · on push to main",
+      "pos": [
+        40,
+        180
+      ],
+      "size": [
+        180,
+        62
+      ],
+      "tag": "GitHub Actions",
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 3,
+          "end_line": 92,
+          "label": "trigger, build, tests"
+        }
+      ]
+    },
+    {
+      "id": "gh_publish",
+      "type": "frontend",
+      "label": "publish job",
+      "sublabel": "docker build · tag = SHA",
+      "pos": [
+        40,
+        320
+      ],
+      "size": [
+        180,
+        62
+      ],
+      "tag": "GitHub Actions",
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 149,
+          "end_line": 183,
+          "label": "publish job"
+        }
+      ]
+    },
+    {
+      "id": "gh_deploy",
+      "type": "frontend",
+      "label": "deploy job",
+      "sublabel": "environment: production",
+      "pos": [
+        40,
+        460
+      ],
+      "size": [
+        180,
+        62
+      ],
+      "tag": "GitHub Actions",
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 185,
+          "end_line": 247,
+          "label": "deploy job"
+        }
+      ]
+    },
+    {
+      "id": "iam",
+      "type": "security",
+      "label": "IAM OIDC role",
+      "sublabel": "github-actions-ecommerce",
+      "pos": [
+        340,
+        320
+      ],
+      "size": [
+        160,
+        202
+      ],
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 155,
+          "end_line": 165,
+          "label": "OIDC role assumption"
+        }
+      ],
+      "tag": "trust: main + production"
+    },
+    {
+      "id": "ecr",
+      "type": "cloud",
+      "label": "Amazon ECR",
+      "sublabel": "ecommerce-api · keep 5",
+      "pos": [
+        620,
+        320
+      ],
+      "size": [
+        190,
+        62
+      ],
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 167,
+          "end_line": 183,
+          "label": "push image"
+        }
+      ],
+      "tag": "immutable tags"
+    },
+    {
+      "id": "eb",
+      "type": "cloud",
+      "label": "Elastic Beanstalk",
+      "sublabel": "ecommerce-api-prod",
+      "pos": [
+        620,
+        460
+      ],
+      "size": [
+        190,
+        62
+      ],
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 220,
+          "end_line": 247,
+          "label": "version + update env"
+        }
+      ],
+      "tag": "Docker · AL2023"
+    },
+    {
+      "id": "s3",
+      "type": "database",
+      "label": "EB S3 bucket",
+      "sublabel": "app versions · keep 10",
+      "pos": [
+        620,
+        600
+      ],
+      "size": [
+        190,
+        62
+      ],
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 204,
+          "end_line": 233,
+          "label": "bundle upload"
+        }
+      ]
+    },
+    {
+      "id": "nginx",
+      "type": "security",
+      "label": "nginx proxy",
+      "sublabel": "on instance · :80",
+      "pos": [
+        930,
+        460
+      ],
+      "size": [
+        200,
+        62
+      ],
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 204,
+          "end_line": 216,
+          "label": "Dockerrun, port 8080"
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "ECommerce.WebApi",
+      "sublabel": "container :8080 · non-root",
+      "pos": [
+        930,
+        320
+      ],
+      "size": [
+        200,
+        62
+      ],
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/Dockerfile",
+          "line": 19,
+          "end_line": 31,
+          "label": "runtime image"
+        }
+      ]
+    },
+    {
+      "id": "rds",
+      "type": "database",
+      "label": "RDS SQL Server Express",
+      "sublabel": "db.t3.micro · Single-AZ",
+      "pos": [
+        930,
+        180
+      ],
+      "size": [
+        200,
+        62
+      ],
+      "sources": [
+        {
+          "path": "src/ECommerce.Infrastructure/DependencyInjection.cs",
+          "line": 17,
+          "end_line": 24,
+          "label": "UseSqlServer"
+        }
+      ]
+    },
+    {
+      "id": "users",
+      "type": "external",
+      "icon": "person",
+      "label": "API clients",
+      "sublabel": "HTTP · *.elasticbeanstalk.com",
+      "pos": [
+        930,
+        740
+      ],
+      "size": [
+        200,
+        62
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "GitHub repo",
+      "wraps": [
+        "gh_ci",
+        "gh_publish",
+        "gh_deploy"
+      ],
+      "pad": 20
+    },
+    {
+      "kind": "region",
+      "label": "AWS account · ap-southeast-1",
+      "wraps": [
+        "iam",
+        "ecr",
+        "eb",
+        "s3",
+        "nginx",
+        "api",
+        "rds"
+      ],
+      "pad": 58
+    },
+    {
+      "kind": "region",
+      "label": "default VPC",
+      "wraps": [
+        "nginx",
+        "api",
+        "rds"
+      ],
+      "pad": 28
+    },
+    {
+      "kind": "security-group",
+      "label": "EC2 t3.micro · instance SG",
+      "wraps": [
+        "nginx",
+        "api"
+      ],
+      "pad": 12
+    },
+    {
+      "kind": "security-group",
+      "label": "RDS SG · 1433 from EC2 SG",
+      "wraps": [
+        "rds"
+      ],
+      "pad": 12
+    }
+  ],
+  "connections": [
+    {
+      "from": "gh_ci",
+      "to": "sonar",
+      "label": "analysis + gate",
+      "variant": "dashed"
+    },
+    {
+      "from": "gh_ci",
+      "to": "gh_publish",
+      "label": "gate passed"
+    },
+    {
+      "from": "gh_publish",
+      "to": "gh_deploy",
+      "label": "image pushed"
+    },
+    {
+      "from": "gh_publish",
+      "to": "iam",
+      "label": "OIDC assume role",
+      "variant": "security"
+    },
+    {
+      "from": "gh_deploy",
+      "to": "iam",
+      "label": "OIDC assume role",
+      "variant": "security"
+    },
+    {
+      "from": "iam",
+      "to": "ecr",
+      "label": "push :sha"
+    },
+    {
+      "from": "iam",
+      "to": "eb",
+      "label": "deploy version"
+    },
+    {
+      "from": "eb",
+      "to": "s3",
+      "label": "app version bundle"
+    },
+    {
+      "from": "eb",
+      "to": "nginx",
+      "label": "deploy + health"
+    },
+    {
+      "from": "ecr",
+      "to": "api",
+      "label": "pull image",
+      "variant": "dashed"
+    },
+    {
+      "from": "users",
+      "to": "nginx",
+      "label": "HTTP :80",
+      "variant": "emphasis"
+    },
+    {
+      "from": "nginx",
+      "to": "api",
+      "label": "proxy :8080",
+      "variant": "emphasis"
+    },
+    {
+      "from": "api",
+      "to": "rds",
+      "label": "SQL :1433",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Two paths",
+      "items": [
+        "Deploy: push to main, tests, SonarCloud gate, ECR image, Beanstalk version",
+        "Runtime: clients over HTTP, nginx, API container, RDS",
+        "Rollback: redeploy an older commit-SHA tag"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Identity and secrets",
+      "items": [
+        "GitHub OIDC only, no long-lived AWS keys in GitHub",
+        "Role permissions: ECR power user + Elastic Beanstalk admin",
+        "Instance profile aws-elasticbeanstalk-ec2-role: ECR read-only pull",
+        "Env properties: ASPNETCORE_ENVIRONMENT, connection string, JWT key, Database__MigrateOnStartup"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Cost-minimal by design",
+      "items": [
+        "Single instance, no load balancer",
+        "Free-tier sizes: t3.micro EC2, db.t3.micro RDS",
+        "Retention: 5 images in ECR, 10 app versions",
+        "Enhanced health, managed platform updates"
+      ]
+    }
+  ]
+}

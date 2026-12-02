@@ -1,0 +1,440 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "CI/CD Pipeline: GitHub Actions to Elastic Beanstalk",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-cicd-pipeline-20261011-051450/cicd-pipeline.html",
+    "repository": {
+      "url": "https://github.com/nhlong1512/dotnet-ecr-beanstalk-cicd-sample.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "main"
+    },
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "GitHub Actions job"
+        },
+        "security": {
+          "label": "Gate / failure exit"
+        },
+        "database": {
+          "label": "Image registry"
+        },
+        "cloud": {
+          "label": "AWS runtime"
+        },
+        "external": {
+          "label": "Trigger"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "aws",
+      "label": "AWS (via OIDC role)"
+    },
+    {
+      "id": "ci",
+      "label": "GitHub Actions jobs"
+    },
+    {
+      "id": "stops",
+      "label": "Failure exits",
+      "variant": "exception"
+    },
+    {
+      "id": "par",
+      "label": "Parallel job"
+    }
+  ],
+  "phases": [
+    {
+      "id": "stage1",
+      "label": "1 Build",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "stage2",
+      "label": "2 Verify",
+      "fromCol": 2,
+      "toCol": 3,
+      "variant": "emphasis"
+    },
+    {
+      "id": "stage3",
+      "label": "3 Publish",
+      "fromCol": 4,
+      "toCol": 4
+    },
+    {
+      "id": "stage4",
+      "label": "4 Deploy",
+      "fromCol": 5,
+      "toCol": 5,
+      "variant": "security"
+    }
+  ],
+  "mainPath": [
+    "push",
+    "build",
+    "unit",
+    "sonar",
+    "publish",
+    "deploy",
+    "ebenv"
+  ],
+  "nodes": [
+    {
+      "id": "push",
+      "lane": "ci",
+      "col": 0,
+      "type": "external",
+      "label": "Push to main",
+      "sublabel": "merged PR = push",
+      "tag": "runs queued",
+      "width": 132,
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 3,
+          "end_line": 11,
+          "label": "trigger + concurrency"
+        }
+      ]
+    },
+    {
+      "id": "build",
+      "lane": "ci",
+      "col": 1,
+      "type": "backend",
+      "label": "build",
+      "sublabel": "restore + Release",
+      "width": 132,
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 26,
+          "end_line": 37,
+          "label": "build job"
+        }
+      ]
+    },
+    {
+      "id": "unit",
+      "lane": "ci",
+      "col": 2,
+      "type": "backend",
+      "label": "unit tests",
+      "sublabel": "coverage + trx",
+      "tag": "upload artifact",
+      "width": 132,
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 40,
+          "end_line": 65,
+          "label": "unit-tests job"
+        }
+      ]
+    },
+    {
+      "id": "integ",
+      "lane": "par",
+      "col": 2,
+      "type": "backend",
+      "label": "integration tests",
+      "sublabel": "Testcontainers SQL",
+      "tag": "upload artifact",
+      "width": 140,
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 67,
+          "end_line": 92,
+          "label": "integration-tests job"
+        }
+      ]
+    },
+    {
+      "id": "sonar",
+      "lane": "ci",
+      "col": 3,
+      "type": "security",
+      "label": "sonar analysis",
+      "sublabel": "begin / build / end",
+      "tag": "qualitygate.wait",
+      "width": 136,
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 94,
+          "end_line": 147,
+          "label": "sonar job"
+        }
+      ]
+    },
+    {
+      "id": "publish",
+      "lane": "ci",
+      "col": 4,
+      "type": "backend",
+      "label": "publish",
+      "sublabel": "OIDC + ECR login",
+      "tag": "skip if tag exists",
+      "width": 136,
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 151,
+          "end_line": 183,
+          "label": "publish job"
+        }
+      ]
+    },
+    {
+      "id": "deploy",
+      "lane": "ci",
+      "col": 5,
+      "type": "backend",
+      "label": "deploy",
+      "sublabel": "env: production",
+      "tag": "OIDC again",
+      "width": 136,
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 186,
+          "end_line": 239,
+          "label": "deploy job"
+        }
+      ]
+    },
+    {
+      "id": "ecr",
+      "lane": "aws",
+      "col": 4,
+      "type": "database",
+      "label": "Amazon ECR",
+      "sublabel": "image :<commit SHA>",
+      "width": 136,
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 170,
+          "end_line": 183,
+          "label": "SHA-tagged image"
+        }
+      ]
+    },
+    {
+      "id": "ebenv",
+      "lane": "aws",
+      "col": 5,
+      "type": "cloud",
+      "label": "Elastic Beanstalk",
+      "sublabel": "Dockerrun v1 :8080",
+      "tag": "Green = live",
+      "width": 136,
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 204,
+          "end_line": 239,
+          "label": "bundle + update env"
+        }
+      ]
+    },
+    {
+      "id": "testfail",
+      "lane": "stops",
+      "col": 2,
+      "type": "security",
+      "icon": "failure",
+      "label": "Tests failed",
+      "sublabel": "pipeline stops",
+      "width": 132,
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 96,
+          "end_line": 96,
+          "label": "sonar needs both tests"
+        }
+      ]
+    },
+    {
+      "id": "gatefail",
+      "lane": "stops",
+      "col": 4,
+      "type": "security",
+      "icon": "failure",
+      "label": "Quality gate failed",
+      "sublabel": "no publish/deploy",
+      "width": 136,
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 124,
+          "end_line": 143,
+          "label": "qualitygate.wait=true"
+        }
+      ]
+    },
+    {
+      "id": "unhealthy",
+      "lane": "stops",
+      "col": 5,
+      "type": "security",
+      "icon": "failure",
+      "label": "Deploy job fails",
+      "sublabel": "Red or wrong version",
+      "width": 136,
+      "sources": [
+        {
+          "path": ".github/workflows/ci-cd.yml",
+          "line": 241,
+          "end_line": 249,
+          "label": "health check"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-push-build",
+      "from": "push",
+      "to": "build",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-build-unit",
+      "from": "build",
+      "to": "unit",
+      "label": "needs",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-build-integ",
+      "from": "build",
+      "to": "integ",
+      "label": "parallel",
+      "variant": "default",
+      "role": "branch"
+    },
+    {
+      "id": "e-unit-sonar",
+      "from": "unit",
+      "to": "sonar",
+      "variant": "emphasis",
+      "label": "results"
+    },
+    {
+      "id": "e-integ-sonar",
+      "from": "integ",
+      "to": "sonar",
+      "variant": "default",
+      "toSide": "bottom"
+    },
+    {
+      "id": "e-unit-fail",
+      "from": "unit",
+      "to": "testfail",
+      "label": "fail",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "e-integ-fail",
+      "from": "integ",
+      "to": "testfail",
+      "label": "fail",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "e-sonar-gate",
+      "from": "sonar",
+      "to": "gatefail",
+      "label": "gate failed",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "e-sonar-publish",
+      "from": "sonar",
+      "to": "publish",
+      "label": "gate ok",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-publish-ecr",
+      "from": "publish",
+      "to": "ecr",
+      "label": "docker push",
+      "variant": "default"
+    },
+    {
+      "id": "e-publish-deploy",
+      "from": "publish",
+      "to": "deploy",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-deploy-eb",
+      "from": "deploy",
+      "to": "ebenv",
+      "label": "S3 bundle + update",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-ecr-eb",
+      "from": "ecr",
+      "to": "ebenv",
+      "label": "pulls SHA",
+      "variant": "dashed",
+      "role": "async"
+    },
+    {
+      "id": "e-deploy-fail",
+      "from": "deploy",
+      "to": "unhealthy",
+      "label": "unhealthy",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "e-rollback",
+      "from": "unhealthy",
+      "to": "deploy",
+      "label": "rollback: older SHA",
+      "variant": "dashed",
+      "role": "return",
+      "fromSide": "right",
+      "toSide": "right"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Gates",
+      "items": [
+        "Either test job failing blocks sonar and everything after it",
+        "sonar.qualitygate.wait=true fails the job when the gate fails",
+        "Deploy fails on Red health or a running version label mismatch"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Release and rollback",
+      "items": [
+        "AWS access through a GitHub OIDC role; no stored AWS keys",
+        "Images are tagged with the commit SHA; a re-run skips an existing tag",
+        "Rollback = redeploy an older SHA tag to Elastic Beanstalk"
+      ]
+    }
+  ]
+}

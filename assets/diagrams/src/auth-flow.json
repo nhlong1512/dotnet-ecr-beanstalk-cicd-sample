@@ -1,0 +1,549 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "JWT Login, Protected Call and Logout",
+    "output": ".archify/sequence-auth-flow-20261011-051534/auth-flow.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/nhlong1512/dotnet-ecr-beanstalk-cicd-sample.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "main"
+    }
+  },
+  "participants": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "Client",
+      "sublabel": "API consumer"
+    },
+    {
+      "id": "bearer",
+      "type": "security",
+      "label": "JWT Bearer",
+      "sublabel": "OnTokenValidated",
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/Authentication/AuthenticationExtensions.cs",
+          "line": 33,
+          "end_line": 61,
+          "label": "validation + revocation check"
+        }
+      ]
+    },
+    {
+      "id": "controller",
+      "type": "backend",
+      "label": "Auth API",
+      "sublabel": "AuthController",
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/Controllers/AuthController.cs",
+          "line": 28,
+          "end_line": 57
+        }
+      ]
+    },
+    {
+      "id": "authsvc",
+      "type": "backend",
+      "label": "AuthService",
+      "sublabel": "Application",
+      "sources": [
+        {
+          "path": "src/ECommerce.Application/Auth/AuthService.cs",
+          "line": 40,
+          "end_line": 69
+        }
+      ]
+    },
+    {
+      "id": "users",
+      "type": "backend",
+      "label": "Users + Hash",
+      "sublabel": "UserRepo + Hasher",
+      "sources": [
+        {
+          "path": "src/ECommerce.Infrastructure/Persistence/Repositories/UserRepository.cs",
+          "line": 12,
+          "end_line": 16
+        },
+        {
+          "path": "src/ECommerce.Infrastructure/Authentication/PasswordHasher.cs",
+          "line": 7,
+          "end_line": 24,
+          "label": "PBKDF2 verify"
+        }
+      ]
+    },
+    {
+      "id": "jwt",
+      "type": "security",
+      "label": "JWT Issuer",
+      "sublabel": "JwtTokenService",
+      "sources": [
+        {
+          "path": "src/ECommerce.Infrastructure/Authentication/JwtTokenService.cs",
+          "line": 16,
+          "end_line": 39
+        }
+      ]
+    },
+    {
+      "id": "revoke",
+      "type": "security",
+      "label": "Denylist",
+      "sublabel": "TokenRevocationStore",
+      "sources": [
+        {
+          "path": "src/ECommerce.Infrastructure/Authentication/TokenRevocationStore.cs",
+          "line": 9,
+          "end_line": 28
+        }
+      ]
+    },
+    {
+      "id": "sql",
+      "type": "database",
+      "label": "SQL Server",
+      "sublabel": "Users, RevokedTokens",
+      "sources": [
+        {
+          "path": "src/ECommerce.Infrastructure/Persistence/AppDbContext.cs",
+          "line": 11,
+          "end_line": 13
+        },
+        {
+          "path": "src/ECommerce.Infrastructure/Persistence/Configurations/RevokedTokenConfiguration.cs",
+          "line": 11,
+          "end_line": 27,
+          "label": "jti primary key"
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 152,
+      "to": 524,
+      "label": "1 Login"
+    },
+    {
+      "from": 542,
+      "to": 879,
+      "label": "2 Protected call"
+    },
+    {
+      "from": 896,
+      "to": 1096,
+      "label": "3 Logout"
+    },
+    {
+      "from": 1114,
+      "to": 1322,
+      "label": "4 Replay after logout"
+    }
+  ],
+  "messages": [
+    {
+      "id": "login-req",
+      "from": "client",
+      "to": "controller",
+      "y": 172,
+      "label": "POST /api/auth/login",
+      "variant": "emphasis"
+    },
+    {
+      "id": "login-call",
+      "from": "controller",
+      "to": "authsvc",
+      "y": 206,
+      "label": "LoginAsync(email, pwd)"
+    },
+    {
+      "id": "find-email",
+      "from": "authsvc",
+      "to": "users",
+      "y": 240,
+      "label": "GetByEmailAsync(normalised)"
+    },
+    {
+      "id": "select-user",
+      "from": "users",
+      "to": "sql",
+      "y": 274,
+      "label": "SELECT Users by Email"
+    },
+    {
+      "id": "user-row",
+      "from": "sql",
+      "to": "users",
+      "y": 308,
+      "label": "user row or null",
+      "variant": "return"
+    },
+    {
+      "id": "verify-hash",
+      "from": "authsvc",
+      "to": "users",
+      "y": 342,
+      "label": "Verify PBKDF2 hash",
+      "variant": "security"
+    },
+    {
+      "id": "verify-ok",
+      "from": "users",
+      "to": "authsvc",
+      "y": 376,
+      "label": "match, else generic 401",
+      "variant": "return"
+    },
+    {
+      "id": "create-token",
+      "from": "authsvc",
+      "to": "jwt",
+      "y": 410,
+      "label": "CreateToken(user)",
+      "variant": "security"
+    },
+    {
+      "id": "token",
+      "from": "jwt",
+      "to": "authsvc",
+      "y": 444,
+      "label": "HS256 JWT (jti, exp +60m)",
+      "variant": "return"
+    },
+    {
+      "id": "login-res",
+      "from": "authsvc",
+      "to": "controller",
+      "y": 478,
+      "label": "LoginResponse",
+      "variant": "return"
+    },
+    {
+      "id": "login-200",
+      "from": "controller",
+      "to": "client",
+      "y": 512,
+      "label": "200 { accessToken }",
+      "variant": "return"
+    },
+    {
+      "id": "me-req",
+      "from": "client",
+      "to": "bearer",
+      "y": 560,
+      "label": "GET /api/auth/me",
+      "variant": "emphasis"
+    },
+    {
+      "id": "me-check",
+      "from": "bearer",
+      "to": "revoke",
+      "y": 594,
+      "label": "IsRevokedAsync(jti)",
+      "variant": "security"
+    },
+    {
+      "id": "me-lookup",
+      "from": "revoke",
+      "to": "sql",
+      "y": 628,
+      "label": "PK lookup (jti)"
+    },
+    {
+      "id": "me-miss",
+      "from": "sql",
+      "to": "revoke",
+      "y": 662,
+      "label": "not found",
+      "variant": "return"
+    },
+    {
+      "id": "me-false",
+      "from": "revoke",
+      "to": "bearer",
+      "y": 696,
+      "label": "false: accepted",
+      "variant": "return"
+    },
+    {
+      "id": "me-principal",
+      "from": "bearer",
+      "to": "controller",
+      "y": 730,
+      "label": "principal"
+    },
+    {
+      "id": "me-call",
+      "from": "controller",
+      "to": "authsvc",
+      "y": 764,
+      "label": "GetCurrentUserAsync(sub)"
+    },
+    {
+      "id": "me-find",
+      "from": "authsvc",
+      "to": "users",
+      "y": 798,
+      "label": "GetByIdAsync(sub)"
+    },
+    {
+      "id": "me-user",
+      "from": "users",
+      "to": "authsvc",
+      "y": 832,
+      "label": "user",
+      "variant": "return"
+    },
+    {
+      "id": "me-200",
+      "from": "controller",
+      "to": "client",
+      "y": 866,
+      "label": "200 current user",
+      "variant": "return"
+    },
+    {
+      "id": "logout-req",
+      "from": "client",
+      "to": "bearer",
+      "y": 914,
+      "label": "POST /api/auth/logout",
+      "variant": "emphasis"
+    },
+    {
+      "id": "logout-principal",
+      "from": "bearer",
+      "to": "controller",
+      "y": 948,
+      "label": "jti not revoked"
+    },
+    {
+      "id": "logout-call",
+      "from": "controller",
+      "to": "authsvc",
+      "y": 982,
+      "label": "LogoutAsync(jti, exp)"
+    },
+    {
+      "id": "revoke-call",
+      "from": "authsvc",
+      "to": "revoke",
+      "y": 1016,
+      "label": "RevokeAsync(jti, exp)",
+      "variant": "security"
+    },
+    {
+      "id": "revoke-insert",
+      "from": "revoke",
+      "to": "sql",
+      "y": 1050,
+      "label": "INSERT RevokedTokens"
+    },
+    {
+      "id": "logout-204",
+      "from": "controller",
+      "to": "client",
+      "y": 1084,
+      "label": "204 No Content",
+      "variant": "return"
+    },
+    {
+      "id": "replay-req",
+      "from": "client",
+      "to": "bearer",
+      "y": 1132,
+      "label": "GET /me, same token",
+      "variant": "emphasis"
+    },
+    {
+      "id": "replay-check",
+      "from": "bearer",
+      "to": "revoke",
+      "y": 1166,
+      "label": "IsRevokedAsync(jti)",
+      "variant": "security"
+    },
+    {
+      "id": "replay-lookup",
+      "from": "revoke",
+      "to": "sql",
+      "y": 1200,
+      "label": "PK lookup (jti)"
+    },
+    {
+      "id": "replay-hit",
+      "from": "sql",
+      "to": "revoke",
+      "y": 1234,
+      "label": "row found",
+      "variant": "return"
+    },
+    {
+      "id": "replay-true",
+      "from": "revoke",
+      "to": "bearer",
+      "y": 1268,
+      "label": "true: context.Fail",
+      "variant": "return"
+    },
+    {
+      "id": "replay-401",
+      "from": "bearer",
+      "to": "client",
+      "y": 1302,
+      "label": "401 ProblemDetails",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "controller",
+      "from": 165.46153846153845,
+      "to": 519,
+      "type": "backend"
+    },
+    {
+      "participant": "authsvc",
+      "from": 199,
+      "to": 486,
+      "type": "backend"
+    },
+    {
+      "participant": "users",
+      "from": 233,
+      "to": 384,
+      "type": "backend"
+    },
+    {
+      "participant": "sql",
+      "from": 267,
+      "to": 316,
+      "type": "database"
+    },
+    {
+      "participant": "jwt",
+      "from": 403,
+      "to": 452,
+      "type": "security"
+    },
+    {
+      "participant": "bearer",
+      "from": 554,
+      "to": 738,
+      "type": "security"
+    },
+    {
+      "participant": "revoke",
+      "from": 587,
+      "to": 704,
+      "type": "security"
+    },
+    {
+      "participant": "sql",
+      "from": 621,
+      "to": 670,
+      "type": "database"
+    },
+    {
+      "participant": "controller",
+      "from": 723,
+      "to": 873,
+      "type": "backend"
+    },
+    {
+      "participant": "authsvc",
+      "from": 757,
+      "to": 840,
+      "type": "backend"
+    },
+    {
+      "participant": "users",
+      "from": 791,
+      "to": 840,
+      "type": "backend"
+    },
+    {
+      "participant": "bearer",
+      "from": 908,
+      "to": 956,
+      "type": "security"
+    },
+    {
+      "participant": "controller",
+      "from": 941,
+      "to": 1091,
+      "type": "backend"
+    },
+    {
+      "participant": "authsvc",
+      "from": 975,
+      "to": 1058,
+      "type": "backend"
+    },
+    {
+      "participant": "revoke",
+      "from": 1009,
+      "to": 1058,
+      "type": "security"
+    },
+    {
+      "participant": "sql",
+      "from": 1043,
+      "to": 1058,
+      "type": "database"
+    },
+    {
+      "participant": "bearer",
+      "from": 1126,
+      "to": 1310,
+      "type": "security"
+    },
+    {
+      "participant": "revoke",
+      "from": 1159,
+      "to": 1276,
+      "type": "security"
+    },
+    {
+      "participant": "sql",
+      "from": 1193,
+      "to": 1242,
+      "type": "database"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Login",
+      "items": [
+        "Email is trimmed and lower-cased before the Users lookup",
+        "PBKDF2 hash via ASP.NET Core Identity PasswordHasher",
+        "Unknown email and wrong password return the same 401",
+        "Token: HS256, unique jti, 60 min expiry (Jwt:ExpiryMinutes)"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Revocation",
+      "items": [
+        "OnTokenValidated runs only after signature, issuer, audience and lifetime pass",
+        "Every authenticated request does a RevokedTokens primary-key lookup on jti",
+        "Logout stores jti, ExpiresAtUtc, RevokedAtUtc; a repeat logout is a no-op"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Errors",
+      "items": [
+        "Login failure: UnauthorizedException mapped to 401 ProblemDetails",
+        "Revoked token: context.Fail, body added by UseStatusCodePages"
+      ]
+    }
+  ]
+}

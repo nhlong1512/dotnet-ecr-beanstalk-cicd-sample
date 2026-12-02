@@ -1,0 +1,263 @@
+name: CI/CD
+
+# A merged PR is also a push, so this covers both.
+on:
+  push:
+    branches: [main]
+
+# Two quick pushes queue up instead of deploying over each other.
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false
+
+# Least privilege by default; publish and deploy add id-token for AWS OIDC.
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SOLUTION: ECommerce.slnx
+  CONFIGURATION: Release
+
+jobs:
+  # ---------- Stage 1: build ----------
+  # Fails fast on compile errors before the slower test jobs start.
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - run: dotnet restore ${{ env.SOLUTION }}
+      - run: dotnet build ${{ env.SOLUTION }} -c ${{ env.CONFIGURATION }} --no-restore
+
+  # ---------- Stage 2: verify ----------
+  unit-tests:
+    name: unit tests
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Test with coverage
+        run: >
+          dotnet test tests/ECommerce.UnitTests
+          -c ${{ env.CONFIGURATION }}
+          --results-directory TestResults
+          --logger trx
+          --collect "XPlat Code Coverage"
+          -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+
+      # Sonar reads these in the sonar job.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-unit
+          path: TestResults
+
+  integration-tests:
+    name: integration tests
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Testcontainers starts SQL Server through the Docker daemon the runner already has.
+      - name: Test with coverage
+        run: >
+          dotnet test tests/ECommerce.IntegrationTests
+          -c ${{ env.CONFIGURATION }}
+          --results-directory TestResults
+          --logger trx
+          --collect "XPlat Code Coverage"
+          -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-integration
+          path: TestResults
+
+  sonar:
+    name: sonar analysis
+    needs: [unit-tests, integration-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history so Sonar can attribute new code and blame.
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # The scanner runs on Java.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-results-*
+          path: TestResults
+
+      # Analyzer plugins Sonar downloads on every run; caching them is most of the time saved.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+
+      - id: cache-scanner
+        uses: actions/cache@v4
+        with:
+          path: .sonar/scanner
+          key: ${{ runner.os }}-sonar-scanner
+
+      - if: steps.cache-scanner.outputs.cache-hit != 'true'
+        run: dotnet tool install dotnet-sonarscanner --tool-path .sonar/scanner
+
+      # The .NET scanner must wrap the build: begin -> build -> end.
+      # sonar.exclusions: not analysed at all (EF migrations are generated code).
+      # sonar.coverage.exclusions: still analysed for issues, just not counted in coverage.
+      # sonar.qualitygate.wait fails this job (and so blocks publish/deploy) when the quality gate fails.
+      - name: Analyze
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+        run: |
+          org_arg=()
+          if [ -n "$SONAR_ORGANIZATION" ]; then org_arg=(/o:"$SONAR_ORGANIZATION"); fi
+
+          .sonar/scanner/dotnet-sonarscanner begin \
+            /k:"${{ vars.SONAR_PROJECT_KEY }}" \
+            "${org_arg[@]}" \
+            /d:sonar.host.url="$SONAR_HOST_URL" \
+            /d:sonar.token="$SONAR_TOKEN" \
+            /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" \
+            /d:sonar.cs.vstest.reportsPaths="TestResults/**/*.trx" \
+            /d:sonar.exclusions="**/Migrations/**,**/bin/**,**/obj/**,TestResults/**" \
+            /d:sonar.coverage.exclusions="tests/**,**/Program.cs" \
+            /d:sonar.qualitygate.wait=true
+
+          dotnet build ${{ env.SOLUTION }} -c ${{ env.CONFIGURATION }}
+
+          .sonar/scanner/dotnet-sonarscanner end /d:sonar.token="$SONAR_TOKEN"
+
+  # ---------- Stage 3: publish (ECR) ----------
+  # Only runs once tests and the quality gate have passed, so ECR never holds an unverified image.
+  publish:
+    name: publish
+    needs: sonar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # Assumes the IAM role through GitHub OIDC; no AWS access keys are stored in GitHub.
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2.1.7
+
+      # Tagged with the commit SHA, so a rollback is just redeploying an older tag.
+      - name: Build and push image
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
+        run: |
+          # Re-running the workflow must not fail on the immutable tag that was already pushed.
+          if aws ecr describe-images --repository-name "${{ vars.ECR_REPOSITORY }}" \
+               --image-ids imageTag="${{ github.sha }}" > /dev/null 2>&1; then
+            echo "Image $IMAGE already exists, skipping push."
+            exit 0
+          fi
+
+          docker build -f src/ECommerce.WebApi/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+
+  # ---------- Stage 4: deploy (Elastic Beanstalk) ----------
+  deploy:
+    name: deploy
+    needs: publish
+    runs-on: ubuntu-latest
+    # Shows the deployment on GitHub; add required reviewers to this environment to gate deploys.
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      EB_APPLICATION: ${{ vars.EB_APPLICATION }}
+      EB_ENVIRONMENT: ${{ vars.EB_ENVIRONMENT }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # Dockerrun v1 = one container from a prebuilt image; nginx on the instance proxies port 80 to 8080.
+      - name: Create source bundle
+        run: |
+          repo_uri=$(aws ecr describe-repositories --repository-names "${{ vars.ECR_REPOSITORY }}" \
+            --query 'repositories[0].repositoryUri' --output text)
+
+          cat > Dockerrun.aws.json <<EOF
+          {
+            "AWSEBDockerrunVersion": "1",
+            "Image": { "Name": "${repo_uri}:${{ github.sha }}", "Update": "true" },
+            "Ports": [ { "ContainerPort": 8080 } ]
+          }
+          EOF
+
+          zip bundle.zip Dockerrun.aws.json
+
+      - name: Deploy to Elastic Beanstalk
+        run: |
+          # Run id + attempt keeps the label unique when the same commit is redeployed.
+          label="${GITHUB_SHA::7}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          # Returns the bucket Elastic Beanstalk already uses for this region (creates it the first time).
+          bucket=$(aws elasticbeanstalk create-storage-location --query S3Bucket --output text)
+          key="$EB_APPLICATION/$label.zip"
+          aws s3 cp bundle.zip "s3://$bucket/$key"
+
+          aws elasticbeanstalk create-application-version \
+            --application-name "$EB_APPLICATION" \
+            --version-label "$label" \
+            --source-bundle S3Bucket="$bucket",S3Key="$key"
+
+          aws elasticbeanstalk update-environment \
+            --environment-name "$EB_ENVIRONMENT" \
+            --version-label "$label"
+
+          aws elasticbeanstalk wait environment-updated --environment-names "$EB_ENVIRONMENT"
+
+          # "Ready" only means the deployment finished; fail the job if the app itself came up unhealthy.
+          read -r health deployed <<< "$(aws elasticbeanstalk describe-environments \
+            --environment-names "$EB_ENVIRONMENT" \
+            --query 'Environments[0].[Health,VersionLabel]' --output text)"
+          echo "Health: $health, version: $deployed"
+          if [ "$deployed" != "$label" ] || [ "$health" = "Red" ]; then
+            echo "::error::Deployment of $label failed (health $health, running $deployed)."
+            exit 1
+          fi

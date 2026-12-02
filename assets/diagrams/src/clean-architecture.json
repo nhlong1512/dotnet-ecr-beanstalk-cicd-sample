@@ -1,0 +1,457 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "ECommerce Clean Architecture",
+    "output": ".archify/architecture-clean-architecture-20261011-051439/clean-architecture.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "https://github.com/nhlong1512/dotnet-ecr-beanstalk-cicd-sample.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "main"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "WebApi (presentation)"
+        },
+        "backend": {
+          "label": "Application / Infrastructure"
+        },
+        "cloud": {
+          "label": "Domain (core)"
+        },
+        "security": {
+          "label": "Auth / security"
+        },
+        "database": {
+          "label": "Database"
+        },
+        "external": {
+          "label": "External client"
+        }
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "HTTP client",
+      "sublabel": "Swagger UI / API consumer",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        150,
+        72
+      ]
+    },
+    {
+      "id": "pipeline",
+      "type": "security",
+      "label": "WebApi pipeline",
+      "sublabel": "Serilog · ExceptionHandler · JWT bearer",
+      "pos": [
+        300,
+        60
+      ],
+      "size": [
+        230,
+        72
+      ],
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/Program.cs",
+          "line": 39,
+          "end_line": 65,
+          "label": "middleware order"
+        },
+        {
+          "path": "src/ECommerce.WebApi/Authentication/AuthenticationExtensions.cs",
+          "line": 18,
+          "end_line": 24,
+          "label": "JWT bearer"
+        },
+        {
+          "path": "src/ECommerce.WebApi/ExceptionHandling/GlobalExceptionHandler.cs",
+          "line": 14,
+          "end_line": 18,
+          "label": "GlobalExceptionHandler"
+        }
+      ]
+    },
+    {
+      "id": "controllers",
+      "type": "frontend",
+      "label": "Controllers",
+      "sublabel": "AuthController · ProductsController",
+      "pos": [
+        300,
+        220
+      ],
+      "size": [
+        230,
+        72
+      ],
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/Controllers/AuthController.cs",
+          "line": 11,
+          "label": "IAuthService"
+        },
+        {
+          "path": "src/ECommerce.WebApi/Controllers/ProductsController.cs",
+          "line": 11,
+          "label": "IProductService"
+        }
+      ]
+    },
+    {
+      "id": "root",
+      "type": "frontend",
+      "label": "Program.cs",
+      "sublabel": "composition root · DI · OpenAPI",
+      "pos": [
+        300,
+        540
+      ],
+      "size": [
+        230,
+        72
+      ],
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/Program.cs",
+          "line": 17,
+          "end_line": 34,
+          "label": "service registration"
+        },
+        {
+          "path": "src/ECommerce.WebApi/ECommerce.WebApi.csproj",
+          "line": 25,
+          "label": "ref Infrastructure"
+        }
+      ]
+    },
+    {
+      "id": "services",
+      "type": "backend",
+      "label": "Application services",
+      "sublabel": "ProductService · AuthService · DTOs",
+      "tag": "FluentValidation",
+      "pos": [
+        680,
+        220
+      ],
+      "size": [
+        240,
+        72
+      ],
+      "sources": [
+        {
+          "path": "src/ECommerce.Application/Products/ProductService.cs",
+          "line": 10,
+          "end_line": 13,
+          "label": "ProductService"
+        },
+        {
+          "path": "src/ECommerce.Application/Auth/AuthService.cs",
+          "line": 9,
+          "end_line": 15,
+          "label": "AuthService"
+        },
+        {
+          "path": "src/ECommerce.Application/DependencyInjection.cs",
+          "line": 13,
+          "end_line": 19,
+          "label": "AddApplication"
+        }
+      ]
+    },
+    {
+      "id": "ports",
+      "type": "backend",
+      "label": "Application interfaces",
+      "sublabel": "I*Repository · IPasswordHasher · ITokenService",
+      "tag": "ITokenRevocationStore",
+      "pos": [
+        680,
+        380
+      ],
+      "size": [
+        240,
+        72
+      ],
+      "sources": [
+        {
+          "path": "src/ECommerce.Application/Abstractions/IProductRepository.cs",
+          "line": 9,
+          "label": "IProductRepository"
+        },
+        {
+          "path": "src/ECommerce.Application/Abstractions/ITokenService.cs",
+          "line": 8,
+          "label": "ITokenService"
+        },
+        {
+          "path": "src/ECommerce.Application/Abstractions/ITokenRevocationStore.cs",
+          "line": 7,
+          "label": "ITokenRevocationStore"
+        }
+      ]
+    },
+    {
+      "id": "domain",
+      "type": "cloud",
+      "label": "Domain entities",
+      "sublabel": "Product · User · DomainException",
+      "tag": "private setters + Create()",
+      "pos": [
+        1080,
+        220
+      ],
+      "size": [
+        230,
+        72
+      ],
+      "sources": [
+        {
+          "path": "src/ECommerce.Domain/Entities/Product.cs",
+          "line": 10,
+          "end_line": 28,
+          "label": "Product"
+        },
+        {
+          "path": "src/ECommerce.Domain/Entities/User.cs",
+          "line": 10,
+          "end_line": 24,
+          "label": "User"
+        },
+        {
+          "path": "src/ECommerce.Domain/Exceptions/DomainException.cs",
+          "line": 7,
+          "label": "DomainException"
+        }
+      ]
+    },
+    {
+      "id": "persist",
+      "type": "backend",
+      "label": "EF Core persistence",
+      "sublabel": "AppDbContext · repositories",
+      "tag": "configs · migrations · seed",
+      "pos": [
+        680,
+        540
+      ],
+      "size": [
+        240,
+        72
+      ],
+      "sources": [
+        {
+          "path": "src/ECommerce.Infrastructure/Persistence/AppDbContext.cs",
+          "line": 7,
+          "label": "AppDbContext"
+        },
+        {
+          "path": "src/ECommerce.Infrastructure/Persistence/Repositories/ProductRepository.cs",
+          "line": 7,
+          "label": "ProductRepository"
+        },
+        {
+          "path": "src/ECommerce.Infrastructure/Persistence/Configurations/ProductConfiguration.cs",
+          "line": 46,
+          "label": "seed data"
+        }
+      ]
+    },
+    {
+      "id": "authad",
+      "type": "security",
+      "label": "Auth adapters",
+      "sublabel": "JwtTokenService · PasswordHasher",
+      "tag": "TokenRevocationStore",
+      "pos": [
+        1080,
+        540
+      ],
+      "size": [
+        230,
+        72
+      ],
+      "sources": [
+        {
+          "path": "src/ECommerce.Infrastructure/Authentication/JwtTokenService.cs",
+          "line": 11,
+          "label": "JwtTokenService"
+        },
+        {
+          "path": "src/ECommerce.Infrastructure/Authentication/PasswordHasher.cs",
+          "line": 11,
+          "end_line": 14,
+          "label": "Identity PBKDF2"
+        },
+        {
+          "path": "src/ECommerce.Infrastructure/Authentication/TokenRevocationStore.cs",
+          "line": 7,
+          "label": "TokenRevocationStore"
+        }
+      ]
+    },
+    {
+      "id": "sql",
+      "type": "database",
+      "label": "SQL Server",
+      "sublabel": "Products · Users · RevokedTokens",
+      "pos": [
+        680,
+        720
+      ],
+      "size": [
+        240,
+        72
+      ],
+      "sources": [
+        {
+          "path": "src/ECommerce.Infrastructure/DependencyInjection.cs",
+          "line": 18,
+          "end_line": 24,
+          "label": "UseSqlServer"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "ECommerce.WebApi",
+      "wraps": [
+        "pipeline",
+        "controllers",
+        "root"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "ECommerce.Application",
+      "wraps": [
+        "services",
+        "ports"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "ECommerce.Domain",
+      "wraps": [
+        "domain"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "ECommerce.Infrastructure",
+      "wraps": [
+        "persist",
+        "authad"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "client-http",
+      "from": "client",
+      "to": "pipeline",
+      "label": "HTTPS + JWT",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pipeline-controllers",
+      "from": "pipeline",
+      "to": "controllers",
+      "label": "authorized request"
+    },
+    {
+      "id": "controllers-services",
+      "from": "controllers",
+      "to": "services",
+      "label": "calls service interfaces"
+    },
+    {
+      "id": "services-domain",
+      "from": "services",
+      "to": "domain",
+      "label": "uses entities"
+    },
+    {
+      "id": "services-ports",
+      "from": "services",
+      "to": "ports",
+      "label": "depends on"
+    },
+    {
+      "id": "persist-implements",
+      "from": "persist",
+      "to": "ports",
+      "label": "implements",
+      "variant": "dashed"
+    },
+    {
+      "id": "authad-implements",
+      "from": "authad",
+      "to": "ports",
+      "label": "implements",
+      "variant": "dashed"
+    },
+    {
+      "id": "root-infra",
+      "from": "root",
+      "to": "persist",
+      "label": "AddInfrastructure()"
+    },
+    {
+      "id": "authad-dbcontext",
+      "from": "authad",
+      "to": "persist",
+      "label": "AppDbContext"
+    },
+    {
+      "id": "persist-sql",
+      "from": "persist",
+      "to": "sql",
+      "label": "EF Core / SQL"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "slate",
+      "title": "Reading the arrows",
+      "items": [
+        "Solid arrows: depends on / calls (points inward toward Domain)",
+        "Dashed arrows: Infrastructure implements an Application interface",
+        "Domain references no other project"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Project references (csproj)",
+      "items": [
+        "Application → Domain",
+        "Infrastructure → Application (Domain transitively)",
+        "WebApi → Infrastructure (Application and Domain transitively)"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Composition root",
+      "items": [
+        "Program.cs calls AddApplication() and AddInfrastructure()",
+        "Infrastructure is referenced only for DI wiring",
+        "Controllers depend on IAuthService / IProductService"
+      ]
+    }
+  ]
+}

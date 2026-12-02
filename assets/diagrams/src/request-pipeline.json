@@ -1,0 +1,467 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "HTTP Request Pipeline",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-request-pipeline-20261011-051642/request-pipeline.html",
+    "repository": {
+      "url": "https://github.com/nhlong1512/dotnet-ecr-beanstalk-cicd-sample.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "main"
+    },
+    "legend": {
+      "entries": {
+        "external": {
+          "label": "Client"
+        },
+        "messagebus": {
+          "label": "Logging"
+        },
+        "security": {
+          "label": "Security & error handling"
+        },
+        "backend": {
+          "label": "Pipeline & app code"
+        },
+        "database": {
+          "label": "Data / token store"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "handlers",
+      "label": "Error mapping & token checks",
+      "variant": "exception"
+    },
+    {
+      "id": "pipeline",
+      "label": "Middleware, in Program.cs order",
+      "variant": "normal"
+    },
+    {
+      "id": "app",
+      "label": "Endpoint to database",
+      "variant": "normal"
+    },
+    {
+      "id": "reject",
+      "label": "Auth rejection",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "client",
+    "serilog",
+    "exhandler",
+    "statuspages",
+    "https",
+    "authn",
+    "authz"
+  ],
+  "nodes": [
+    {
+      "id": "client",
+      "lane": "pipeline",
+      "col": 0,
+      "type": "external",
+      "label": "API client",
+      "sublabel": "HTTP request",
+      "width": 120
+    },
+    {
+      "id": "serilog",
+      "lane": "pipeline",
+      "col": 1,
+      "type": "messagebus",
+      "label": "Serilog request log",
+      "sublabel": "outermost; one summary line",
+      "tag": "5xx at Error level",
+      "width": 168,
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/Program.cs",
+          "line": 38,
+          "end_line": 39
+        },
+        {
+          "path": "src/ECommerce.WebApi/Logging/LoggingExtensions.cs",
+          "line": 45,
+          "end_line": 71
+        }
+      ]
+    },
+    {
+      "id": "exhandler",
+      "lane": "pipeline",
+      "col": 2,
+      "type": "security",
+      "label": "UseExceptionHandler",
+      "sublabel": "GlobalExceptionHandler",
+      "width": 160,
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/Program.cs",
+          "line": 40,
+          "end_line": 41
+        },
+        {
+          "path": "src/ECommerce.WebApi/ExceptionHandling/ErrorHandlingExtensions.cs",
+          "line": 9,
+          "end_line": 26
+        }
+      ]
+    },
+    {
+      "id": "statuspages",
+      "lane": "pipeline",
+      "col": 3,
+      "type": "backend",
+      "label": "UseStatusCodePages",
+      "sublabel": "empty error → ProblemDetails",
+      "width": 170,
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/Program.cs",
+          "line": 42,
+          "end_line": 43
+        }
+      ]
+    },
+    {
+      "id": "https",
+      "lane": "pipeline",
+      "col": 4,
+      "type": "backend",
+      "label": "HTTPS redirection",
+      "sublabel": "UseHttpsRedirection",
+      "width": 140,
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/Program.cs",
+          "line": 61
+        }
+      ]
+    },
+    {
+      "id": "authn",
+      "lane": "pipeline",
+      "col": 5,
+      "type": "security",
+      "label": "Authentication",
+      "sublabel": "JWT bearer: sig, iss, aud, exp",
+      "width": 176,
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/Program.cs",
+          "line": 63,
+          "end_line": 64
+        },
+        {
+          "path": "src/ECommerce.WebApi/Authentication/AuthenticationExtensions.cs",
+          "line": 20,
+          "end_line": 44
+        }
+      ]
+    },
+    {
+      "id": "revocation",
+      "lane": "handlers",
+      "col": 5,
+      "type": "database",
+      "label": "Revocation check",
+      "sublabel": "jti in RevokedTokens?",
+      "tag": "revoked → context.Fail",
+      "width": 176,
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/Authentication/AuthenticationExtensions.cs",
+          "line": 46,
+          "end_line": 61
+        },
+        {
+          "path": "src/ECommerce.Infrastructure/Authentication/TokenRevocationStore.cs",
+          "line": 27,
+          "end_line": 28
+        }
+      ]
+    },
+    {
+      "id": "mapper",
+      "lane": "handlers",
+      "col": 2,
+      "type": "security",
+      "label": "Exception → status",
+      "sublabel": "Validation, Domain 400 · Unauthorized 401",
+      "tag": "NotFound 404 · Conflict 409 · other 500",
+      "width": 236,
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/ExceptionHandling/GlobalExceptionHandler.cs",
+          "line": 64,
+          "end_line": 81
+        },
+        {
+          "path": "src/ECommerce.WebApi/ExceptionHandling/GlobalExceptionHandler.cs",
+          "line": 30,
+          "end_line": 62
+        }
+      ]
+    },
+    {
+      "id": "authz",
+      "lane": "app",
+      "col": 5,
+      "type": "security",
+      "label": "Authorization",
+      "sublabel": "[Authorize] needs a valid user",
+      "width": 176,
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/Program.cs",
+          "line": 65
+        },
+        {
+          "path": "src/ECommerce.WebApi/Controllers/ProductsController.cs",
+          "line": 39
+        }
+      ]
+    },
+    {
+      "id": "controller",
+      "lane": "app",
+      "col": 4,
+      "type": "backend",
+      "label": "Controller",
+      "sublabel": "MapControllers",
+      "width": 130,
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/Program.cs",
+          "line": 67
+        },
+        {
+          "path": "src/ECommerce.WebApi/Controllers/ProductsController.cs",
+          "line": 39,
+          "end_line": 75
+        }
+      ]
+    },
+    {
+      "id": "service",
+      "lane": "app",
+      "col": 3,
+      "type": "backend",
+      "label": "Service",
+      "sublabel": "FluentValidation, domain rules",
+      "width": 176,
+      "sources": [
+        {
+          "path": "src/ECommerce.Application/Products/ProductService.cs",
+          "line": 40,
+          "end_line": 77
+        },
+        {
+          "path": "src/ECommerce.Domain/Entities/Product.cs",
+          "line": 44,
+          "end_line": 74
+        }
+      ]
+    },
+    {
+      "id": "repository",
+      "lane": "app",
+      "col": 2,
+      "type": "backend",
+      "label": "Repository",
+      "sublabel": "EF Core AppDbContext",
+      "width": 150,
+      "sources": [
+        {
+          "path": "src/ECommerce.Infrastructure/Persistence/Repositories/ProductRepository.cs",
+          "line": 7,
+          "end_line": 43
+        }
+      ]
+    },
+    {
+      "id": "sql",
+      "lane": "app",
+      "col": 1,
+      "type": "database",
+      "label": "SQL Server",
+      "sublabel": "UseSqlServer",
+      "width": 130,
+      "sources": [
+        {
+          "path": "src/ECommerce.Infrastructure/DependencyInjection.cs",
+          "line": 24
+        }
+      ]
+    },
+    {
+      "id": "unauth",
+      "lane": "reject",
+      "col": 5,
+      "type": "security",
+      "label": "401 challenge",
+      "sublabel": "empty body → StatusCodePages",
+      "width": 190,
+      "sources": [
+        {
+          "path": "src/ECommerce.WebApi/Program.cs",
+          "line": 42,
+          "end_line": 43
+        },
+        {
+          "path": "src/ECommerce.WebApi/ExceptionHandling/ErrorCodes.cs",
+          "line": 22,
+          "end_line": 35
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-client-serilog",
+      "from": "client",
+      "to": "serilog",
+      "label": "request"
+    },
+    {
+      "id": "e-serilog-exh",
+      "from": "serilog",
+      "to": "exhandler",
+      "fromSide": "right",
+      "toSide": "left",
+      "route": "straight"
+    },
+    {
+      "id": "e-exh-status",
+      "from": "exhandler",
+      "to": "statuspages"
+    },
+    {
+      "id": "e-status-https",
+      "from": "statuspages",
+      "to": "https"
+    },
+    {
+      "id": "e-https-authn",
+      "from": "https",
+      "to": "authn"
+    },
+    {
+      "id": "e-authn-revocation",
+      "from": "authn",
+      "to": "revocation",
+      "label": "OnTokenValidated",
+      "role": "branch",
+      "variant": "security"
+    },
+    {
+      "id": "e-authn-authz",
+      "from": "authn",
+      "to": "authz",
+      "label": "HttpContext.User",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-authz-401",
+      "from": "authz",
+      "to": "unauth",
+      "label": "no valid user",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "e-authz-controller",
+      "from": "authz",
+      "to": "controller",
+      "label": "allowed"
+    },
+    {
+      "id": "e-controller-service",
+      "from": "controller",
+      "to": "service"
+    },
+    {
+      "id": "e-service-repo",
+      "from": "service",
+      "to": "repository"
+    },
+    {
+      "id": "e-repo-sql",
+      "from": "repository",
+      "to": "sql",
+      "label": "EF Core"
+    },
+    {
+      "id": "e-service-throw",
+      "from": "service",
+      "to": "exhandler",
+      "label": "throws",
+      "role": "error",
+      "variant": "security",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "e-repo-throw",
+      "from": "repository",
+      "to": "exhandler",
+      "role": "error",
+      "variant": "security",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "route": "straight"
+    },
+    {
+      "id": "e-exh-mapper",
+      "from": "exhandler",
+      "to": "mapper",
+      "label": "catch",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "e-mapper-serilog",
+      "from": "mapper",
+      "to": "serilog",
+      "label": "problem+json",
+      "role": "return",
+      "variant": "dashed"
+    },
+    {
+      "id": "e-serilog-client",
+      "from": "serilog",
+      "to": "client",
+      "label": "response",
+      "role": "return",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Error responses",
+      "items": [
+        "Every error is application/problem+json with instance, traceId and a stable code",
+        "BadHttpRequestException keeps its own status (e.g. 400, 413)",
+        "Client disconnect → 499, no body",
+        "5xx logged with stack trace; 4xx at Information"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Request summary log",
+      "items": [
+        "Written after the response: method, path, status, elapsed ms, UserId",
+        "Sees the final status, including ProblemDetails errors"
+      ]
+    }
+  ]
+}
